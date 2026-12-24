@@ -2,6 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::ansi::{format_human, format_seconds};
+use crate::backend::BackendMetrics;
 use crate::data::{ContextWindow, InputData, RateWindow};
 use crate::mode::BYPASS;
 use crate::theme::Theme;
@@ -15,6 +16,12 @@ pub(crate) struct RenderEnv<'a> {
     pub(crate) cols: usize,
     /// Wall clock in Unix seconds, injected so rate-limit countdowns are testable.
     pub(crate) now: u64,
+    /// Hide the BYPASS/YOLO mode badge.
+    pub(crate) hide_bypass: bool,
+    /// Hide the session cost segment.
+    pub(crate) hide_cost: bool,
+    /// Optional live backend metrics (Basalt/Strata).
+    pub(crate) backend_metrics: Option<&'a BackendMetrics>,
 }
 
 /// Parse the contents of a git `HEAD` file into a branch name, or a short hash when detached.
@@ -348,6 +355,7 @@ pub(crate) struct Segments {
     pub(crate) tok_details_med: String,
     // Session totals: cost, lines changed (two densities), wall time
     pub(crate) cost_seg: String,
+    pub(crate) backend_seg: String,
     pub(crate) lines_wide: String,
     pub(crate) lines_narrow: String,
     pub(crate) dur_seg: String,
@@ -360,7 +368,11 @@ pub(crate) struct Segments {
 impl Segments {
     /// Build all segment strings from input data and theme.
     pub(crate) fn new(data: &InputData, t: &Theme, env: &RenderEnv) -> Self {
-        let mode_seg = format_mode(env.mode, t);
+        let mode_seg = if env.hide_bypass && env.mode == Some(BYPASS) {
+            String::new()
+        } else {
+            format_mode(env.mode, t)
+        };
 
         // Model
         let model_info = data.model.as_ref();
@@ -524,13 +536,32 @@ impl Segments {
                 let lines = format!("{}+{}{} {}-{}{}", t.fg_green, added, t.reset, t.fg_red, removed, t.reset);
                 let secs = (cost.total_duration_ms.unwrap_or(0.0) / 1000.0) as u64;
                 (
-                    labeled(&t.fg_green, &t.icon_cost, &format!("{}${:.2}{}", t.num_color, usd, t.reset), t),
+                    if env.hide_cost { String::new() } else { labeled(&t.fg_green, &t.icon_cost, &format!("{}${:.2}{}", t.num_color, usd, t.reset), t) },
                     labeled(&t.fg_blue, &t.icon_lines, &lines, t),
                     lines,
                     labeled(&t.fg_magenta, &t.icon_duration, &format!("{}{}{}", t.num_color, format_seconds(secs), t.reset), t),
                 )
             }
             None => Default::default(),
+        };
+
+        // Backend perf metrics (Basalt/Strata)
+        let backend_seg = match env.backend_metrics {
+            Some(bm) => {
+                let mut parts = Vec::new();
+                if let Some(tg) = bm.decode_tok_s {
+                    let color = if bm.active { &t.fg_bright_cyan } else { &t.fg_cyan };
+                    parts.push(format!("{}{:.0}t/s{}", color, tg, t.reset));
+                }
+                if let Some(pp) = bm.prefill_tok_s {
+                    parts.push(format!("{}pp {}/s{}", t.fg_yellow, format_human(pp as u64), t.reset));
+                }
+                if let Some(c) = bm.cache_pct {
+                    parts.push(format!("{}c {:.1}%{}", t.fg_green, c, t.reset));
+                }
+                parts.join(" ")
+            }
+            None => String::new(),
         };
 
         // Rate limits
@@ -547,7 +578,7 @@ impl Segments {
             sess_wide, sess_med,
             ctx_bar_wide, ctx_bar_med, ctx_bar_narrow,
             tok_details_wide, tok_details_med,
-            cost_seg, lines_wide, lines_narrow, dur_seg,
+            cost_seg, backend_seg, lines_wide, lines_narrow, dur_seg,
             limits_wide, limits_med, limits_narrow,
         }
     }
@@ -564,7 +595,7 @@ mod tests {
     }
 
     fn render_env<'a>(home: &'a str, mode: Option<&'a str>) -> RenderEnv<'a> {
-        RenderEnv { home_path: home, mode, cols: 160, now: 1_738_420_000 }
+        RenderEnv { home_path: home, mode, cols: 160, now: 1_738_420_000, hide_bypass: false, hide_cost: false, backend_metrics: None }
     }
 
     fn full() -> InputData {

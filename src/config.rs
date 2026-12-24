@@ -19,6 +19,15 @@ pub(crate) struct Config {
     /// Force the YOLO badge on regardless of the detected permission mode.
     #[serde(default)]
     pub(crate) yolo: Option<bool>,
+    /// Hide the BYPASS/YOLO mode badge (useful when Claude Code already shows bypass permissions).
+    #[serde(default)]
+    pub(crate) hide_bypass: Option<bool>,
+    /// Hide the session cost segment (useful for local backends where cost is always $0.00).
+    #[serde(default)]
+    pub(crate) hide_cost: Option<bool>,
+    /// Query a local Basalt/Strata HTTP backend (`ANTHROPIC_BASE_URL`) for decode/prefill/cache metrics.
+    #[serde(default)]
+    pub(crate) backend_metrics: Option<bool>,
     #[serde(default)]
     pub(crate) use_ascii: Option<bool>,
     #[serde(default, alias = "nerd_fonts")]

@@ -1,4 +1,5 @@
 mod ansi;
+mod backend;
 mod config;
 mod data;
 mod layout;
@@ -42,7 +43,30 @@ fn main() {
     let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
 
     let theme = theme::Theme::new(&cfg);
-    let render_env = segments::RenderEnv { home_path: &home_path, mode: mode.as_deref(), cols, now };
+    let hide_bypass = cfg.hide_bypass.unwrap_or(false);
+    let hide_cost = cfg.hide_cost.unwrap_or(false);
+    let backend_metrics = if cfg.backend_metrics.unwrap_or(false) {
+        let session_start_ts = data
+            .cost
+            .as_ref()
+            .and_then(|c| c.total_duration_ms)
+            .map(|ms| now as f64 - (ms / 1000.0));
+        env_nonempty("ANTHROPIC_BASE_URL").and_then(|url| {
+            let tok = env_nonempty("ANTHROPIC_AUTH_TOKEN");
+            backend::fetch_metrics(&url, tok.as_deref(), session_start_ts)
+        })
+    } else {
+        None
+    };
+    let render_env = segments::RenderEnv {
+        home_path: &home_path,
+        mode: mode.as_deref(),
+        cols,
+        now,
+        hide_bypass,
+        hide_cost,
+        backend_metrics: backend_metrics.as_ref(),
+    };
     let output_lines = layout::render_statusline(&data, &theme, &render_env);
 
     let stdout = io::stdout();

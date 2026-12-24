@@ -41,7 +41,7 @@ pub(crate) fn render_statusline(data: &InputData, t: &Theme, env: &RenderEnv) ->
     let dot = &t.dot;
 
     let line1_wide = join_non_empty(&[&s.mode_seg, &s.m_wide, &s.ctx_bar_wide, &s.dir_wide, &s.v_wide, &s.sess_wide, &s.tok_details_wide], dot);
-    let line2_wide = join_non_empty(&[&s.cost_seg, &s.lines_wide, &s.dur_seg, &s.limits_wide], dot);
+    let line2_wide = join_non_empty(&[&s.backend_seg, &s.cost_seg, &s.lines_wide, &s.dur_seg, &s.limits_wide], dot);
 
     let cols = env.cols;
     let target_cols = cols.saturating_sub(CC_MARGIN);
@@ -61,17 +61,17 @@ pub(crate) fn render_statusline(data: &InputData, t: &Theme, env: &RenderEnv) ->
             let (p1, r1_right, ctx_seg) = match idx {
                 0 => (
                     join_non_empty(&[&s.mode_seg, &s.m_wide], dot),
-                    join_non_empty(&[&s.cost_seg, &s.lines_wide, &s.dur_seg], dot),
+                    join_non_empty(&[&s.backend_seg, &s.cost_seg, &s.lines_wide, &s.dur_seg], dot),
                     s.ctx_bar_wide.as_str(),
                 ),
                 1 => (
                     join_non_empty(&[&s.mode_seg, &s.m_wide], dot),
-                    join_non_empty(&[&s.cost_seg, &s.lines_wide, &s.dur_seg], dot),
+                    join_non_empty(&[&s.backend_seg, &s.cost_seg, &s.lines_wide, &s.dur_seg], dot),
                     s.ctx_bar_med.as_str(),
                 ),
                 2 => (
                     join_non_empty(&[&s.mode_seg, &s.m_med], dot),
-                    join_non_empty(&[&s.cost_seg, &s.lines_wide], dot),
+                    join_non_empty(&[&s.backend_seg, &s.cost_seg, &s.lines_wide], dot),
                     s.ctx_bar_med.as_str(),
                 ),
                 3 => (
@@ -213,7 +213,7 @@ mod tests {
 
     fn render(data: &InputData, cfg: &Config, cols: usize, mode: Option<&str>) -> Vec<String> {
         let t = Theme::new(cfg);
-        let env = RenderEnv { home_path: "/home/dev", mode, cols, now: 1_738_420_000 };
+        let env = RenderEnv { home_path: "/home/dev", mode, cols, now: 1_738_420_000, hide_bypass: false, hide_cost: false, backend_metrics: None };
         render_statusline(data, &t, &env)
     }
 
