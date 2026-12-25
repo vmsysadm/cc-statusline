@@ -1,3 +1,6 @@
+> [!IMPORTANT]
+> **This repository is archived.** Development has moved to **[vmsysadm/agent-statusline](https://github.com/vmsysadm/agent-statusline)**, a unified Rust workspace covering both Claude Code (`cc-statusline`) and Antigravity CLI (`agy-statusline`) with shared core libraries and cross-platform installers.
+
 # cc-statusline
 
 A responsive, high-performance Rust status line for **Claude Code**, adapted from
